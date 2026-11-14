@@ -29,7 +29,8 @@ console.log("[BOOT-3] Express and CORS loaded");
         await connectDB();
         console.log("[BOOT-21] MongoDB connected");
         const app = express();
-        app.use(express.json());
+        app.use(express.json({ limit: "50mb" }));
+        app.use(express.urlencoded({ limit: "50mb", extended: true }));
         app.use(cors({
             origin: ["http://localhost:5173", process.env.FRONTEND_URL],
             credentials: true,
