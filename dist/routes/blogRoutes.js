@@ -22,4 +22,5 @@ router.post("/get-replies", blogController_1.getReplies);
 router.post("/delete-comment", verifyJWT_1.default, blogController_1.deleteComment);
 router.post("/user-written-blogs", verifyJWT_1.default, blogController_1.userWrittenBlogs);
 router.post("/user-written-blogs-count", verifyJWT_1.default, blogController_1.userWrittenBlogsCount);
+router.post("/toggle-featured", verifyJWT_1.default, blogController_1.toggleFeaturedBlog);
 exports.default = router;

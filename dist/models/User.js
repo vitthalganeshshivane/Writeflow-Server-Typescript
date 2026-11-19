@@ -142,6 +142,11 @@ const userSchema = new mongoose_1.Schema({
         ref: "blogs",
         default: [],
     },
+    favorite_series: {
+        type: [mongoose_1.Schema.Types.ObjectId],
+        ref: "series",
+        default: [],
+    },
 }, {
     timestamps: {
         createdAt: "joinedAt",

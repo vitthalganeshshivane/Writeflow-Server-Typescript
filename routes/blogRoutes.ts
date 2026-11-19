@@ -15,6 +15,7 @@ import {
   trendingBlogs,
   userWrittenBlogs,
   userWrittenBlogsCount,
+  toggleFeaturedBlog,
 } from "../controllers/blogController";
 import verifyJWT from "../middlewares/verifyJWT";
 
@@ -36,5 +37,6 @@ router.post("/delete-comment", verifyJWT, deleteComment);
 
 router.post("/user-written-blogs", verifyJWT, userWrittenBlogs);
 router.post("/user-written-blogs-count", verifyJWT, userWrittenBlogsCount);
+router.post("/toggle-featured", verifyJWT, toggleFeaturedBlog);
 
 export default router;

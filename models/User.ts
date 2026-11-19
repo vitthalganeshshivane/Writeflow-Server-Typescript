@@ -30,6 +30,7 @@ export interface IUser extends Document {
   account_info?: IAccountInfo;
   google_auth: boolean;
   blogs?: mongoose.Types.ObjectId[];
+  favorite_series?: mongoose.Types.ObjectId[];
 }
 
 let profile_imgs_name_list = [
@@ -154,6 +155,12 @@ const userSchema = new Schema<IUser>(
     blogs: {
       type: [Schema.Types.ObjectId],
       ref: "blogs",
+      default: [],
+    },
+
+    favorite_series: {
+      type: [Schema.Types.ObjectId],
+      ref: "series",
       default: [],
     },
   },

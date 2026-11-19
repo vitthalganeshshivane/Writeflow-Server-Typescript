@@ -18,6 +18,8 @@ export interface IBlog extends Document {
   activity: IActivity;
   comments: mongoose.Types.ObjectId[];
   draft: boolean;
+  is_featured: boolean;
+  series?: mongoose.Types.ObjectId | null;
 }
 
 const blogSchema = new Schema<IBlog>(
@@ -74,6 +76,16 @@ const blogSchema = new Schema<IBlog>(
     draft: {
       type: Boolean,
       default: false,
+    },
+    is_featured: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    series: {
+      type: Schema.Types.ObjectId,
+      ref: "series",
+      default: null,
     },
   },
   {

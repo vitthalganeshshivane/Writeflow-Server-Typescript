@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.userWrittenBlogsCount = exports.userWrittenBlogs = exports.deleteComment = exports.getReplies = exports.getBlogComments = exports.addComment = exports.isLikedByUser = exports.likeBlog = exports.searchBlogsCount = exports.allLatestBlogsCount = exports.searchBlogs = exports.trendingBlogs = exports.latestBlogs = exports.getBlog = exports.createBlog = void 0;
+exports.toggleFeaturedBlog = exports.userWrittenBlogsCount = exports.userWrittenBlogs = exports.deleteComment = exports.getReplies = exports.getBlogComments = exports.addComment = exports.isLikedByUser = exports.likeBlog = exports.searchBlogsCount = exports.allLatestBlogsCount = exports.searchBlogs = exports.trendingBlogs = exports.latestBlogs = exports.getBlog = exports.createBlog = void 0;
 const nanoid_1 = require("nanoid");
 const Blog_1 = __importDefault(require("../models/Blog"));
 const User_1 = __importDefault(require("../models/User"));
@@ -119,7 +119,8 @@ const getBlog = async (req, res) => {
         const incrementVal = mode !== "edit" ? 1 : 0;
         const blog = await Blog_1.default.findOneAndUpdate({ blog_id }, { $inc: { "activity.total_reads": incrementVal } }, { new: true })
             .populate("author", "personal_info.fullname personal_info.username personal_info.profile_img")
-            .select("title des content banner activity publishedAt blog_id tags draft author");
+            .populate("series", "series_id title banner")
+            .select("title des content banner activity publishedAt blog_id tags draft author is_featured series");
         if (!blog) {
             return res.status(404).json({ error: "Blog not found" });
         }
@@ -145,8 +146,9 @@ const latestBlogs = async (req, res) => {
         const maxLimit = 5;
         const blogs = await Blog_1.default.find({ draft: false })
             .populate("author", "personal_info.profile_img personal_info.username personal_info.fullname -_id")
+            .populate("series", "series_id title banner")
             .sort({ publishedAt: -1 })
-            .select("blog_id title des banner activity tags publishedAt -_id")
+            .select("blog_id title des banner activity tags publishedAt is_featured series -_id")
             .skip((page - 1) * maxLimit)
             .limit(maxLimit);
         return res.status(200).json({ blogs });
@@ -160,12 +162,13 @@ const trendingBlogs = async (req, res) => {
     try {
         const blogs = await Blog_1.default.find({ draft: false })
             .populate("author", "personal_info.profile_img personal_info.username personal_info.fullname -_id")
+            .populate("series", "series_id title banner")
             .sort({
             "activity.total_read": -1,
             "activity.total_likes": -1,
             publishedAt: -1,
         })
-            .select("blog_id title publishedAt -_id")
+            .select("blog_id title publishedAt is_featured series -_id")
             .limit(5);
         return res.status(200).json({ blogs });
     }
@@ -202,8 +205,9 @@ const searchBlogs = async (req, res) => {
         }
         const blogs = await Blog_1.default.find(findQuery)
             .populate("author", "personal_info.profile_img personal_info.username personal_info.fullname -_id")
+            .populate("series", "series_id title banner")
             .sort({ publishedAt: -1 })
-            .select("blog_id title des banner activity tags publishedAt -_id")
+            .select("blog_id title des banner activity tags publishedAt is_featured series -_id")
             .skip((page - 1) * limit)
             .limit(limit);
         return res.status(200).json({ blogs });
@@ -457,10 +461,11 @@ const userWrittenBlogs = async (req, res) => {
             draft,
             title: new RegExp(query, "i"),
         })
+            .populate("series", "series_id title banner")
             .skip(skipDocs)
             .limit(maxLimit)
             .sort({ publishedAt: -1 })
-            .select("title banner publishedAt blog_id activity des draft -_id");
+            .select("title banner publishedAt blog_id activity des draft is_featured series -_id");
         return res.status(200).json({ blogs });
     }
     catch (err) {
@@ -484,3 +489,35 @@ const userWrittenBlogsCount = async (req, res) => {
     }
 };
 exports.userWrittenBlogsCount = userWrittenBlogsCount;
+const toggleFeaturedBlog = async (req, res) => {
+    try {
+        const user_id = req.user;
+        const admin = req.admin;
+        const { blog_id } = req.body;
+        if (!blog_id) {
+            return res.status(400).json({ error: "Blog ID is required" });
+        }
+        const blog = await Blog_1.default.findOne({ blog_id });
+        if (!blog) {
+            return res.status(404).json({ error: "Blog not found" });
+        }
+        if (blog.author.toString() !== user_id && !admin) {
+            return res
+                .status(403)
+                .json({ error: "You don't have permission to feature this blog" });
+        }
+        blog.is_featured = !blog.is_featured;
+        await blog.save();
+        return res.status(200).json({
+            status: "success",
+            is_featured: blog.is_featured,
+            message: blog.is_featured
+                ? "Blog marked as featured"
+                : "Blog removed from featured",
+        });
+    }
+    catch (err) {
+        return res.status(500).json({ error: err.message });
+    }
+};
+exports.toggleFeaturedBlog = toggleFeaturedBlog;

@@ -165,8 +165,9 @@ export const getBlog = async (req: AuthRequest, res: Response) => {
         "author",
         "personal_info.fullname personal_info.username personal_info.profile_img",
       )
+      .populate("series", "series_id title banner")
       .select(
-        "title des content banner activity publishedAt blog_id tags draft author",
+        "title des content banner activity publishedAt blog_id tags draft author is_featured series",
       );
 
     if (!blog) {
@@ -204,8 +205,9 @@ export const latestBlogs = async (req: Request, res: Response) => {
         "author",
         "personal_info.profile_img personal_info.username personal_info.fullname -_id",
       )
+      .populate("series", "series_id title banner")
       .sort({ publishedAt: -1 })
-      .select("blog_id title des banner activity tags publishedAt -_id")
+      .select("blog_id title des banner activity tags publishedAt is_featured series -_id")
       .skip((page - 1) * maxLimit)
       .limit(maxLimit);
 
@@ -222,12 +224,13 @@ export const trendingBlogs = async (req: Request, res: Response) => {
         "author",
         "personal_info.profile_img personal_info.username personal_info.fullname -_id",
       )
+      .populate("series", "series_id title banner")
       .sort({
         "activity.total_read": -1,
         "activity.total_likes": -1,
         publishedAt: -1,
       })
-      .select("blog_id title publishedAt -_id")
+      .select("blog_id title publishedAt is_featured series -_id")
       .limit(5);
 
     return res.status(200).json({ blogs });
@@ -274,8 +277,9 @@ export const searchBlogs = async (req: Request, res: Response) => {
         "author",
         "personal_info.profile_img personal_info.username personal_info.fullname -_id",
       )
+      .populate("series", "series_id title banner")
       .sort({ publishedAt: -1 })
-      .select("blog_id title des banner activity tags publishedAt -_id")
+      .select("blog_id title des banner activity tags publishedAt is_featured series -_id")
       .skip((page - 1) * limit)
       .limit(limit);
 
@@ -576,10 +580,11 @@ export const userWrittenBlogs = async (req: AuthRequest, res: Response) => {
       draft,
       title: new RegExp(query, "i"),
     })
+      .populate("series", "series_id title banner")
       .skip(skipDocs)
       .limit(maxLimit)
       .sort({ publishedAt: -1 })
-      .select("title banner publishedAt blog_id activity des draft -_id");
+      .select("title banner publishedAt blog_id activity des draft is_featured series -_id");
 
     return res.status(200).json({ blogs });
   } catch (err: any) {
@@ -602,6 +607,43 @@ export const userWrittenBlogsCount = async (
     });
 
     return res.status(200).json({ totalDocs: count });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const toggleFeaturedBlog = async (req: AuthRequest, res: Response) => {
+  try {
+    const user_id = req.user;
+    const admin = req.admin;
+    const { blog_id } = req.body;
+
+    if (!blog_id) {
+      return res.status(400).json({ error: "Blog ID is required" });
+    }
+
+    const blog = await Blog.findOne({ blog_id });
+
+    if (!blog) {
+      return res.status(404).json({ error: "Blog not found" });
+    }
+
+    if (blog.author.toString() !== user_id && !admin) {
+      return res
+        .status(403)
+        .json({ error: "You don't have permission to feature this blog" });
+    }
+
+    blog.is_featured = !blog.is_featured;
+    await blog.save();
+
+    return res.status(200).json({
+      status: "success",
+      is_featured: blog.is_featured,
+      message: blog.is_featured
+        ? "Blog marked as featured"
+        : "Blog removed from featured",
+    });
   } catch (err: any) {
     return res.status(500).json({ error: err.message });
   }

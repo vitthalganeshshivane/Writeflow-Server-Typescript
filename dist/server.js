@@ -23,7 +23,9 @@ console.log("[BOOT-3] Express and CORS loaded");
         console.log("[BOOT-18] agentRoutes imported");
         const threadRoutes = require("./routes/threadRoutes").default;
         console.log("[BOOT-19] threadRoutes imported");
-        console.log("[BOOT-20] All routes imported");
+        const seriesRoutes = require("./routes/seriesRoutes").default;
+        console.log("[BOOT-20] seriesRoutes imported");
+        console.log("[BOOT-21] All routes imported");
         console.log("[BOOT-20] Connecting to MongoDB...");
         const connectDB = require("./config/db").default;
         await connectDB();
@@ -53,6 +55,7 @@ console.log("[BOOT-3] Express and CORS loaded");
         app.use("/api/notification", notificationRoutes);
         app.use("/api/agent", agentRoutes);
         app.use("/api/thread", threadRoutes);
+        app.use("/api/series", seriesRoutes);
         app.get("/", (_req, res) => {
             res.send("The server is running");
         });

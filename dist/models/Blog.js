@@ -88,6 +88,16 @@ const blogSchema = new mongoose_1.Schema({
         type: Boolean,
         default: false,
     },
+    is_featured: {
+        type: Boolean,
+        default: false,
+        index: true,
+    },
+    series: {
+        type: mongoose_1.Schema.Types.ObjectId,
+        ref: "series",
+        default: null,
+    },
 }, {
     timestamps: {
         createdAt: "publishedAt",
