@@ -7,7 +7,8 @@
     "dev": "nodemon --watch server.ts --exec ts-node server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "email:worker": "node dist/scripts/runEmailWorker.js"
+    "email:worker": "node dist/scripts/runEmailWorker.js",
+    "test:email": "ts-node scripts/testEmail.ts"
   },
   "keywords": [],
   "author": "",
