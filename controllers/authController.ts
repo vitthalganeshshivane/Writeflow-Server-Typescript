@@ -5,6 +5,7 @@ import bcrypt from "bcrypt";
 import { Request, Response } from "express";
 import { firebaseAuth } from "../config/firebase";
 import { AuthRequest } from "../types/express";
+import { logUserActivity } from "../utils/userActivityLogger";
 import { sendWelcomeEmail } from "../services/email/emailService";
 
 const emailRegex: RegExp = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
@@ -81,6 +82,18 @@ export const signup = async (req: Request, res: Response) => {
 
     const savedUser = await user.save();
 
+    logUserActivity({
+      userId: String(savedUser._id),
+      username: savedUser.personal_info.username,
+      email: savedUser.personal_info.email,
+      category: "auth",
+      action: "USER_SIGNUP",
+      targetType: "user",
+      targetId: String(savedUser._id),
+      summary: `Registered new account @${savedUser.personal_info.username}`,
+      req,
+    });
+
     void sendWelcomeEmail({
       name: savedUser.personal_info.fullname,
       email: savedUser.personal_info.email,
@@ -110,6 +123,24 @@ export const signin = async (req: Request, res: Response) => {
       return res.status(403).json({ error: "Email not found" });
     }
 
+    if (user.isSuspended) {
+      logUserActivity({
+        userId: String(user._id),
+        username: user.personal_info.username,
+        email: user.personal_info.email,
+        category: "auth",
+        action: "USER_LOGIN_BLOCKED",
+        targetType: "user",
+        targetId: String(user._id),
+        summary: `Blocked login attempt for suspended user @${user.personal_info.username}`,
+        status: "failed",
+        req,
+      });
+      return res.status(403).json({
+        error: "Your account has been suspended. Please contact support.",
+      });
+    }
+
     if (user.google_auth) {
       return res.status(403).json({
         error: "Login using Google",
@@ -126,8 +157,32 @@ export const signin = async (req: Request, res: Response) => {
     const isMatch = await bcrypt.compare(password, user.personal_info.password);
 
     if (!isMatch) {
+      logUserActivity({
+        userId: String(user._id),
+        username: user.personal_info.username,
+        email: user.personal_info.email,
+        category: "auth",
+        action: "USER_LOGIN_FAILED",
+        targetType: "user",
+        targetId: String(user._id),
+        summary: `Failed password login attempt for @${user.personal_info.username}`,
+        status: "failed",
+        req,
+      });
       return res.status(403).json({ error: "Incorrect Password" });
     }
+
+    logUserActivity({
+      userId: String(user._id),
+      username: user.personal_info.username,
+      email: user.personal_info.email,
+      category: "auth",
+      action: "USER_LOGIN",
+      targetType: "user",
+      targetId: String(user._id),
+      summary: `Signed in via email/password as @${user.personal_info.username}`,
+      req,
+    });
 
     return res.status(200).json(formatDataToSend(user));
   } catch (err: any) {
@@ -148,16 +203,33 @@ export const googleAuth = async (req: Request, res: Response) => {
     let user = await User.findOne({
       "personal_info.email": email,
     }).select(
-      "personal_info.fullname personal_info.username personal_info.profile_img google_auth admin",
+      "personal_info.fullname personal_info.username personal_info.profile_img google_auth admin isSuspended",
     );
 
     if (user) {
+      if (user.isSuspended) {
+        return res.status(403).json({
+          error: "Your account has been suspended. Please contact support.",
+        });
+      }
       if (!user.google_auth) {
         return res.status(403).json({
           error:
             "This email was registered without Google. Use password login.",
         });
       }
+
+      logUserActivity({
+        userId: String(user._id),
+        username: user.personal_info.username,
+        email: email || "",
+        category: "auth",
+        action: "USER_LOGIN_GOOGLE",
+        targetType: "user",
+        targetId: String(user._id),
+        summary: `Signed in via Google OAuth as @${user.personal_info.username}`,
+        req,
+      });
     } else {
       const username = await generateUsername(email!);
 
@@ -172,6 +244,18 @@ export const googleAuth = async (req: Request, res: Response) => {
       });
 
       await user.save();
+
+      logUserActivity({
+        userId: String(user._id),
+        username: user.personal_info.username,
+        email: email || "",
+        category: "auth",
+        action: "USER_SIGNUP_GOOGLE",
+        targetType: "user",
+        targetId: String(user._id),
+        summary: `Registered via Google OAuth as @${user.personal_info.username}`,
+        req,
+      });
 
       void sendWelcomeEmail({
         name: name || username,
@@ -238,6 +322,16 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
       "personal_info.password": hashedPassword,
     });
 
+    logUserActivity({
+      userId: String(req.user),
+      category: "auth",
+      action: "USER_PASSWORD_CHANGED",
+      targetType: "user",
+      targetId: String(req.user),
+      summary: "Changed account password",
+      req,
+    });
+
     return res.status(200).json({ status: "password changed" });
   } catch (err: any) {
     return res.status(500).json({
@@ -245,4 +339,19 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
         "Some error occurred while changing the password, please try again later",
     });
   }
+};
+
+export const logout = async (req: AuthRequest, res: Response) => {
+  if (req.user) {
+    logUserActivity({
+      userId: String(req.user),
+      category: "auth",
+      action: "USER_LOGOUT",
+      targetType: "user",
+      targetId: String(req.user),
+      summary: "Signed out of account",
+      req,
+    });
+  }
+  return res.status(200).json({ status: "logged_out" });
 };

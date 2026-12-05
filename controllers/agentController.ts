@@ -1,6 +1,7 @@
 import { Response } from "express";
 import { AuthRequest } from "../types/express";
 import { generateTitles } from "../services/ai/titleClient";
+import { logUserActivity } from "../utils/userActivityLogger";
 
 const validProviders = new Set(["groq", "gemini", "nvidia"]);
 const validModes = new Set(["slash", "ghost", "suggest"]);
@@ -63,6 +64,16 @@ export const titleAgent = async (req: AuthRequest, res: Response) => {
       input: String(input).trim(),
       description,
       tags,
+    });
+
+    logUserActivity({
+      userId: String(req.user),
+      category: "ai",
+      action: "AI_TITLE_GENERATED",
+      targetType: "ai_agent",
+      summary: `Generated title suggestions via ${provider} (${model})`,
+      metadata: { provider, model, mode },
+      req,
     });
 
     return res.status(200).json({

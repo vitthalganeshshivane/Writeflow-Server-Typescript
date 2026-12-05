@@ -5,6 +5,7 @@ import Blog from "../models/Blog";
 import User from "../models/User";
 import Notification from "../models/Notification";
 import Comment from "../models/Comment";
+import { logUserActivity } from "../utils/userActivityLogger";
 
 interface GetBlogBody {
   blog_id: string;
@@ -114,6 +115,17 @@ export const createBlog = async (req: AuthRequest, res: Response) => {
         );
       }
 
+      logUserActivity({
+        userId: String(authorId),
+        category: "blog",
+        action: isDraft ? "BLOG_DRAFT_SAVED" : "BLOG_UPDATED",
+        targetType: "blog",
+        targetId: blog_id,
+        summary: `${isDraft ? "Saved draft for" : "Updated"} blog "${blogTitle}"`,
+        metadata: { blog_id, title: blogTitle, draft: isDraft },
+        req,
+      });
+
       return res.status(200).json({ id: blog_id });
     }
 
@@ -139,6 +151,17 @@ export const createBlog = async (req: AuthRequest, res: Response) => {
         $push: { blogs: savedBlog._id },
       },
     );
+
+    logUserActivity({
+      userId: String(authorId),
+      category: "blog",
+      action: isDraft ? "BLOG_DRAFT_SAVED" : "BLOG_CREATED",
+      targetType: "blog",
+      targetId: savedBlog.blog_id,
+      summary: `${isDraft ? "Created draft" : "Published"} blog "${blogTitle}"`,
+      metadata: { blog_id: savedBlog.blog_id, title: blogTitle, draft: isDraft },
+      req,
+    });
 
     return res.status(200).json({ id: savedBlog.blog_id });
   } catch (err: any) {
@@ -352,6 +375,17 @@ export const likeBlog = async (req: AuthRequest, res: Response) => {
 
       await like.save();
 
+      logUserActivity({
+        userId: String(user_id),
+        category: "engagement",
+        action: "BLOG_LIKED",
+        targetType: "blog",
+        targetId: blog.blog_id || String(blog._id),
+        summary: `Liked blog "${blog.title}"`,
+        metadata: { blog_id: blog.blog_id, title: blog.title },
+        req,
+      });
+
       return res.status(200).json({ liked_by_user: true });
     }
 
@@ -359,6 +393,17 @@ export const likeBlog = async (req: AuthRequest, res: Response) => {
       user: user_id,
       blog: _id,
       type: "like",
+    });
+
+    logUserActivity({
+      userId: String(user_id),
+      category: "engagement",
+      action: "BLOG_UNLIKED",
+      targetType: "blog",
+      targetId: blog.blog_id || String(blog._id),
+      summary: `Removed like from blog "${blog.title}"`,
+      metadata: { blog_id: blog.blog_id, title: blog.title },
+      req,
     });
 
     return res.status(200).json({ liked_by_user: false });
@@ -446,6 +491,17 @@ export const addComment = async (req: AuthRequest, res: Response) => {
     }
 
     await new Notification(notificationObj).save();
+
+    logUserActivity({
+      userId: String(user_id),
+      category: "engagement",
+      action: replying_to ? "REPLY_ADDED" : "COMMENT_ADDED",
+      targetType: "comment",
+      targetId: String(commentDoc._id),
+      summary: `${replying_to ? "Replied to a comment" : "Commented"} on blog`,
+      metadata: { blogObjectId: String(_id), commentId: String(commentDoc._id), isReply: Boolean(replying_to) },
+      req,
+    });
 
     return res.status(200).json({
       comment: commentDoc.comment,
@@ -554,6 +610,16 @@ export const deleteComment = async (req: AuthRequest, res: Response) => {
       comment.blog_author.toString() === user_id
     ) {
       await deleteComments(_id);
+      logUserActivity({
+        userId: String(user_id),
+        category: "engagement",
+        action: "COMMENT_DELETED",
+        targetType: "comment",
+        targetId: String(_id),
+        summary: "Deleted a comment",
+        metadata: { commentId: String(_id) },
+        req,
+      });
       return res.status(200).json({ status: "done" });
     }
 
@@ -636,6 +702,17 @@ export const toggleFeaturedBlog = async (req: AuthRequest, res: Response) => {
 
     blog.is_featured = !blog.is_featured;
     await blog.save();
+
+    logUserActivity({
+      userId: String(user_id),
+      category: "blog",
+      action: "BLOG_FEATURED_TOGGLED",
+      targetType: "blog",
+      targetId: blog.blog_id || String(blog._id),
+      summary: `${blog.is_featured ? "Featured" : "Unfeatured"} blog "${blog.title}"`,
+      metadata: { blog_id: blog.blog_id, is_featured: blog.is_featured },
+      req,
+    });
 
     return res.status(200).json({
       status: "success",

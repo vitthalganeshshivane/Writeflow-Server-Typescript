@@ -3,6 +3,7 @@ import { AuthRequest } from "../types/express";
 import { nanoid } from "nanoid";
 import Thread from "../models/Thread";
 import User from "../models/User";
+import { logUserActivity } from "../utils/userActivityLogger";
 
 export const createOrUpdateThread = async (
   req: AuthRequest,
@@ -76,6 +77,17 @@ export const createOrUpdateThread = async (
 
       await existingThread.save();
 
+      logUserActivity({
+        userId: String(authorId),
+        category: "thread",
+        action: isDraft ? "THREAD_DRAFT_SAVED" : "THREAD_UPDATED",
+        targetType: "thread",
+        targetId: existingThread.thread_id,
+        summary: `${isDraft ? "Saved draft for" : "Updated"} thread`,
+        metadata: { thread_id: existingThread.thread_id, draft: isDraft },
+        req,
+      });
+
       return res.status(200).json({
         status: "success",
         thread_id: existingThread.thread_id,
@@ -94,6 +106,17 @@ export const createOrUpdateThread = async (
     });
 
     const saved = await newThread.save();
+
+    logUserActivity({
+      userId: String(authorId),
+      category: "thread",
+      action: isDraft ? "THREAD_DRAFT_SAVED" : "THREAD_CREATED",
+      targetType: "thread",
+      targetId: saved.thread_id,
+      summary: `${isDraft ? "Saved draft" : "Published"} new thread`,
+      metadata: { thread_id: saved.thread_id, draft: isDraft },
+      req,
+    });
 
     return res.status(200).json({
       status: "success",
@@ -187,6 +210,17 @@ export const likeThread = async (req: AuthRequest, res: Response) => {
 
     await thread.save();
 
+    logUserActivity({
+      userId: String(userId),
+      category: "thread",
+      action: isLiked ? "THREAD_LIKED" : "THREAD_UNLIKED",
+      targetType: "thread",
+      targetId: thread.thread_id,
+      summary: `${isLiked ? "Liked" : "Unliked"} a thread`,
+      metadata: { thread_id: thread.thread_id },
+      req,
+    });
+
     return res.status(200).json({
       isLiked,
       likesCount: thread.likes.length,
@@ -221,6 +255,17 @@ export const deleteThread = async (req: AuthRequest, res: Response) => {
     }
 
     await Thread.deleteOne({ thread_id });
+
+    logUserActivity({
+      userId: String(userId),
+      category: "thread",
+      action: "THREAD_DELETED",
+      targetType: "thread",
+      targetId: thread_id,
+      summary: "Deleted a thread",
+      metadata: { thread_id },
+      req,
+    });
 
     return res.status(200).json({ status: "success" });
   } catch (err: any) {

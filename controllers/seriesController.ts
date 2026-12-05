@@ -5,6 +5,7 @@ import Series from "../models/Series";
 import Blog from "../models/Blog";
 import User from "../models/User";
 import mongoose from "mongoose";
+import { logUserActivity } from "../utils/userActivityLogger";
 
 // Generate URL slug from title
 const generateSlug = (title: string): string => {
@@ -55,6 +56,17 @@ export const createSeries = async (req: AuthRequest, res: Response) => {
         { $set: { series: savedSeries._id } }
       );
     }
+
+    logUserActivity({
+      userId: String(authorId),
+      category: "series",
+      action: "SERIES_CREATED",
+      targetType: "series",
+      targetId: savedSeries.series_id,
+      summary: `Created series "${savedSeries.title}"`,
+      metadata: { series_id: savedSeries.series_id, title: savedSeries.title },
+      req,
+    });
 
     return res.status(201).json({
       status: "success",
@@ -123,6 +135,16 @@ export const updateSeries = async (req: AuthRequest, res: Response) => {
     }
 
     const updated = await series.save();
+    logUserActivity({
+      userId: String(userId),
+      category: "series",
+      action: "SERIES_UPDATED",
+      targetType: "series",
+      targetId: updated.series_id,
+      summary: `Updated series "${updated.title}"`,
+      metadata: { series_id: updated.series_id, title: updated.title },
+      req,
+    });
     return res.status(200).json({
       status: "success",
       series: updated,
@@ -166,6 +188,17 @@ export const deleteSeries = async (req: AuthRequest, res: Response) => {
     );
 
     await Series.findByIdAndDelete(series._id);
+
+    logUserActivity({
+      userId: String(userId),
+      category: "series",
+      action: "SERIES_DELETED",
+      targetType: "series",
+      targetId: series.series_id,
+      summary: `Deleted series "${series.title}"`,
+      metadata: { series_id: series.series_id, title: series.title },
+      req,
+    });
 
     return res.status(200).json({
       status: "success",
@@ -272,6 +305,15 @@ export const toggleFavoriteSeries = async (req: AuthRequest, res: Response) => {
       await User.findByIdAndUpdate(userId, {
         $pull: { favorite_series: series._id },
       });
+      logUserActivity({
+        userId: String(userId),
+        category: "series",
+        action: "SERIES_UNFAVORITED",
+        targetType: "series",
+        targetId: series.series_id,
+        summary: `Removed series "${series.title}" from favorites`,
+        req,
+      });
       return res.status(200).json({
         is_favorited: false,
         favorites_count: Math.max(0, series.favorites_count - 1),
@@ -284,6 +326,15 @@ export const toggleFavoriteSeries = async (req: AuthRequest, res: Response) => {
       });
       await User.findByIdAndUpdate(userId, {
         $addToSet: { favorite_series: series._id },
+      });
+      logUserActivity({
+        userId: String(userId),
+        category: "series",
+        action: "SERIES_FAVORITED",
+        targetType: "series",
+        targetId: series.series_id,
+        summary: `Bookmarked series "${series.title}"`,
+        req,
       });
       return res.status(200).json({
         is_favorited: true,

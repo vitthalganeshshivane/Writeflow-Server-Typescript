@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import User from "../models/User";
 import { AuthRequest } from "../types/express";
+import { logUserActivity } from "../utils/userActivityLogger";
 
 export const searchUsers = async (req: Request, res: Response) => {
   try {
@@ -48,6 +49,17 @@ export const updateProfileImg = async (req: AuthRequest, res: Response) => {
 
     await User.findByIdAndUpdate(req.user, {
       "personal_info.profile_img": url,
+    });
+
+    logUserActivity({
+      userId: String(req.user),
+      category: "profile",
+      action: "PROFILE_IMAGE_UPDATED",
+      targetType: "user",
+      targetId: String(req.user),
+      summary: "Updated profile avatar image",
+      metadata: { profile_img: url },
+      req,
     });
 
     return res.status(200).json({ profile_img: url });
@@ -105,6 +117,18 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
 
     await User.findByIdAndUpdate(req.user, updateObj, {
       runValidators: true,
+    });
+
+    logUserActivity({
+      userId: String(req.user),
+      username,
+      category: "profile",
+      action: "PROFILE_UPDATED",
+      targetType: "user",
+      targetId: String(req.user),
+      summary: `Updated profile details (@${username})`,
+      metadata: { username, hasBio: Boolean(bio) },
+      req,
     });
 
     return res.status(200).json({ username });
