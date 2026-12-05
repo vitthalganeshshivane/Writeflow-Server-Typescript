@@ -32,6 +32,8 @@ console.log("[BOOT-3] Express and CORS loaded");
     console.log("[BOOT-20b] adminRoutes imported");
     const newsletterRoutes = require("./routes/newsletterRoutes").default;
     console.log("[BOOT-20c] newsletterRoutes imported");
+    const journalRoutes = require("./routes/journalRoutes").default;
+    console.log("[BOOT-20d] journalRoutes imported");
     console.log("[BOOT-21] All routes imported");
 
     console.log("[BOOT-20] Connecting to MongoDB...");
@@ -95,6 +97,7 @@ console.log("[BOOT-3] Express and CORS loaded");
     app.use("/api/series", seriesRoutes);
     app.use("/api/admin", adminRoutes);
     app.use("/api/newsletter", newsletterRoutes);
+    app.use("/api/journal", journalRoutes);
 
     app.get("/", (_req: any, res: any) => {
       res.send("The server is running");

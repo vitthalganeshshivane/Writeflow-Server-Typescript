@@ -9,7 +9,8 @@ export type ActivityCategory =
   | "thread"
   | "media"
   | "ai"
-  | "newsletter";
+  | "newsletter"
+  | "journal";
 
 export interface IUserActivityLog extends Document {
   userId?: mongoose.Types.ObjectId;
@@ -46,7 +47,7 @@ const userActivityLogSchema = new Schema<IUserActivityLog>(
     },
     category: {
       type: String,
-      enum: ["auth", "profile", "blog", "engagement", "series", "thread", "media", "ai", "newsletter"],
+      enum: ["auth", "profile", "blog", "engagement", "series", "thread", "media", "ai", "newsletter", "journal"],
       required: true,
       index: true,
     },
