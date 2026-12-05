@@ -26,6 +26,7 @@ interface IAccountInfo {
 export interface IUser extends Document {
   personal_info: IPersonalInfo;
   admin: boolean;
+  isSuspended?: boolean;
   social_links?: ISocialLinks;
   account_info?: IAccountInfo;
   google_auth: boolean;
@@ -107,6 +108,11 @@ const userSchema = new Schema<IUser>(
     admin: {
       type: Boolean,
       default: true,
+    },
+
+    isSuspended: {
+      type: Boolean,
+      default: false,
     },
 
     social_links: {
