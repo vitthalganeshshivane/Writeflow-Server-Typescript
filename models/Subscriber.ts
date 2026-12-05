@@ -4,7 +4,7 @@ export interface ISubscriber extends Document {
   email: string;
   name?: string;
   status: "subscribed" | "unsubscribed" | "pending";
-  source: "footer" | "modal" | "blog_sidebar" | "admin_import";
+  source: string;
   unsubscribeToken: string;
   tags?: string[];
   subscribedAt: Date;
@@ -36,8 +36,8 @@ const subscriberSchema = new Schema<ISubscriber>(
     },
     source: {
       type: String,
-      enum: ["footer", "modal", "blog_sidebar", "admin_import"],
       default: "footer",
+      trim: true,
     },
     unsubscribeToken: {
       type: String,

@@ -431,7 +431,7 @@ export const publicSubscribe = async (req: Request, res: Response): Promise<void
     subscriber = await Subscriber.create({
       email: cleanEmail,
       name: name ? String(name).trim() : "",
-      source,
+      source: String(source || "footer").trim(),
       status: "subscribed",
       unsubscribeToken,
     });
