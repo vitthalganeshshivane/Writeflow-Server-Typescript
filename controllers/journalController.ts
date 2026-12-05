@@ -214,7 +214,7 @@ export const resetVaultPinWithPassword = async (req: AuthRequest, res: Response)
     await JournalVault.findOneAndUpdate(
       { user: userId },
       { pinHash, failedAttempts: 0, lockedUntil: undefined },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
 
     const vaultToken = jwt.sign(
@@ -513,7 +513,7 @@ export const saveEntry = async (req: AuthRequest, res: Response) => {
           wordCount,
           isDraft: Boolean(isDraft),
         },
-        { new: true }
+        { returnDocument: "after" }
       );
       if (!entry) return res.status(404).json({ error: "Entry not found." });
     } else {

@@ -182,7 +182,7 @@ export const getBlog = async (req: AuthRequest, res: Response) => {
     const blog = await Blog.findOneAndUpdate(
       { blog_id },
       { $inc: { "activity.total_reads": incrementVal } },
-      { new: true },
+      { returnDocument: "after" },
     )
       .populate(
         "author",
@@ -358,7 +358,7 @@ export const likeBlog = async (req: AuthRequest, res: Response) => {
     const blog = await Blog.findByIdAndUpdate(
       _id,
       { $inc: { "activity.total_likes": incrementVal } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!blog) {
@@ -476,7 +476,7 @@ export const addComment = async (req: AuthRequest, res: Response) => {
       const parentComment = await Comment.findByIdAndUpdate(
         replying_to,
         { $push: { children: commentDoc._id } },
-        { new: true },
+        { returnDocument: "after" },
       );
 
       if (parentComment) {

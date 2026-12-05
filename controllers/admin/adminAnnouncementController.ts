@@ -76,7 +76,7 @@ export const updateAnnouncement = async (req: AdminRequest, res: Response): Prom
     const id = String(req.params.id);
     const updateData = req.body;
 
-    const announcement = await Announcement.findByIdAndUpdate(id, updateData, { new: true });
+    const announcement = await Announcement.findByIdAndUpdate(id, updateData, { returnDocument: "after" });
     if (!announcement) {
       res.status(404).json({ error: "Announcement not found." });
       return;
