@@ -11,4 +11,5 @@ router.post("/signup", authController_1.signup);
 router.post("/signin", authController_1.signin);
 router.post("/google-auth", authController_1.googleAuth);
 router.post("/change-password", verifyJWT_1.default, authController_1.changePassword);
+router.post("/logout", verifyJWT_1.default, authController_1.logout);
 exports.default = router;

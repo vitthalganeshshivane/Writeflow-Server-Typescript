@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.titleAgent = void 0;
 const titleClient_1 = require("../services/ai/titleClient");
+const userActivityLogger_1 = require("../utils/userActivityLogger");
 const validProviders = new Set(["groq", "gemini", "nvidia"]);
 const validModes = new Set(["slash", "ghost", "suggest"]);
 const titleAgent = async (req, res) => {
@@ -48,6 +49,15 @@ const titleAgent = async (req, res) => {
             input: String(input).trim(),
             description,
             tags,
+        });
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(req.user),
+            category: "ai",
+            action: "AI_TITLE_GENERATED",
+            targetType: "ai_agent",
+            summary: `Generated title suggestions via ${provider} (${model})`,
+            metadata: { provider, model, mode },
+            req,
         });
         return res.status(200).json({
             ...result,

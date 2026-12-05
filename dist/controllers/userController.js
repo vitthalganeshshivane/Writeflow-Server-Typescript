@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.updateProfile = exports.updateProfileImg = exports.getProfile = exports.searchUsers = void 0;
 const User_1 = __importDefault(require("../models/User"));
+const userActivityLogger_1 = require("../utils/userActivityLogger");
 const searchUsers = async (req, res) => {
     try {
         const { query } = req.body;
@@ -44,6 +45,16 @@ const updateProfileImg = async (req, res) => {
         const { url } = req.body;
         await User_1.default.findByIdAndUpdate(req.user, {
             "personal_info.profile_img": url,
+        });
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(req.user),
+            category: "profile",
+            action: "PROFILE_IMAGE_UPDATED",
+            targetType: "user",
+            targetId: String(req.user),
+            summary: "Updated profile avatar image",
+            metadata: { profile_img: url },
+            req,
         });
         return res.status(200).json({ profile_img: url });
     }
@@ -93,6 +104,17 @@ const updateProfile = async (req, res) => {
         };
         await User_1.default.findByIdAndUpdate(req.user, updateObj, {
             runValidators: true,
+        });
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(req.user),
+            username,
+            category: "profile",
+            action: "PROFILE_UPDATED",
+            targetType: "user",
+            targetId: String(req.user),
+            summary: `Updated profile details (@${username})`,
+            metadata: { username, hasBio: Boolean(bio) },
+            req,
         });
         return res.status(200).json({ username });
     }

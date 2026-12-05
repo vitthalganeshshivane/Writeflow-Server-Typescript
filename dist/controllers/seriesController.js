@@ -9,6 +9,7 @@ const Series_1 = __importDefault(require("../models/Series"));
 const Blog_1 = __importDefault(require("../models/Blog"));
 const User_1 = __importDefault(require("../models/User"));
 const mongoose_1 = __importDefault(require("mongoose"));
+const userActivityLogger_1 = require("../utils/userActivityLogger");
 // Generate URL slug from title
 const generateSlug = (title) => {
     const base = title
@@ -48,6 +49,16 @@ const createSeries = async (req, res) => {
         if (blogObjectIds.length) {
             await Blog_1.default.updateMany({ _id: { $in: blogObjectIds } }, { $set: { series: savedSeries._id } });
         }
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(authorId),
+            category: "series",
+            action: "SERIES_CREATED",
+            targetType: "series",
+            targetId: savedSeries.series_id,
+            summary: `Created series "${savedSeries.title}"`,
+            metadata: { series_id: savedSeries.series_id, title: savedSeries.title },
+            req,
+        });
         return res.status(201).json({
             status: "success",
             series: savedSeries,
@@ -101,6 +112,16 @@ const updateSeries = async (req, res) => {
             series.blogs = newBlogObjectIds;
         }
         const updated = await series.save();
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(userId),
+            category: "series",
+            action: "SERIES_UPDATED",
+            targetType: "series",
+            targetId: updated.series_id,
+            summary: `Updated series "${updated.title}"`,
+            metadata: { series_id: updated.series_id, title: updated.title },
+            req,
+        });
         return res.status(200).json({
             status: "success",
             series: updated,
@@ -133,6 +154,16 @@ const deleteSeries = async (req, res) => {
         // Remove from users' favorites
         await User_1.default.updateMany({ favorite_series: series._id }, { $pull: { favorite_series: series._id } });
         await Series_1.default.findByIdAndDelete(series._id);
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(userId),
+            category: "series",
+            action: "SERIES_DELETED",
+            targetType: "series",
+            targetId: series.series_id,
+            summary: `Deleted series "${series.title}"`,
+            metadata: { series_id: series.series_id, title: series.title },
+            req,
+        });
         return res.status(200).json({
             status: "success",
             message: "Series deleted successfully",
@@ -221,6 +252,15 @@ const toggleFavoriteSeries = async (req, res) => {
             await User_1.default.findByIdAndUpdate(userId, {
                 $pull: { favorite_series: series._id },
             });
+            (0, userActivityLogger_1.logUserActivity)({
+                userId: String(userId),
+                category: "series",
+                action: "SERIES_UNFAVORITED",
+                targetType: "series",
+                targetId: series.series_id,
+                summary: `Removed series "${series.title}" from favorites`,
+                req,
+            });
             return res.status(200).json({
                 is_favorited: false,
                 favorites_count: Math.max(0, series.favorites_count - 1),
@@ -234,6 +274,15 @@ const toggleFavoriteSeries = async (req, res) => {
             });
             await User_1.default.findByIdAndUpdate(userId, {
                 $addToSet: { favorite_series: series._id },
+            });
+            (0, userActivityLogger_1.logUserActivity)({
+                userId: String(userId),
+                category: "series",
+                action: "SERIES_FAVORITED",
+                targetType: "series",
+                targetId: series.series_id,
+                summary: `Bookmarked series "${series.title}"`,
+                req,
             });
             return res.status(200).json({
                 is_favorited: true,

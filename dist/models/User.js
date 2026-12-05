@@ -97,6 +97,10 @@ const userSchema = new mongoose_1.Schema({
         type: Boolean,
         default: true,
     },
+    isSuspended: {
+        type: Boolean,
+        default: false,
+    },
     social_links: {
         youtube: {
             type: String,

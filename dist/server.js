@@ -25,11 +25,39 @@ console.log("[BOOT-3] Express and CORS loaded");
         console.log("[BOOT-19] threadRoutes imported");
         const seriesRoutes = require("./routes/seriesRoutes").default;
         console.log("[BOOT-20] seriesRoutes imported");
+        const adminRoutes = require("./routes/adminRoutes").default;
+        console.log("[BOOT-20b] adminRoutes imported");
+        const newsletterRoutes = require("./routes/newsletterRoutes").default;
+        console.log("[BOOT-20c] newsletterRoutes imported");
         console.log("[BOOT-21] All routes imported");
         console.log("[BOOT-20] Connecting to MongoDB...");
         const connectDB = require("./config/db").default;
         await connectDB();
         console.log("[BOOT-21] MongoDB connected");
+        // Bootstrap initial superadmin account if no admin accounts exist
+        try {
+            const { bootstrapInitialAdmin } = require("./controllers/admin/adminAuthController");
+            await bootstrapInitialAdmin();
+        }
+        catch (e) {
+            console.error("[BOOT-ADMIN] Bootstrap warning:", e.message);
+        }
+        // Seed default Writeflow Light email templates if empty
+        try {
+            const { seedDefaultTemplates } = require("./controllers/admin/adminTemplateController");
+            await seedDefaultTemplates();
+        }
+        catch (e) {
+            console.error("[BOOT-TEMPLATES] Warning:", e.message);
+        }
+        // Start background campaign scheduler daemon (IST-accurate execution on Render/Node.js)
+        try {
+            const { startCampaignScheduler } = require("./jobs/campaignScheduler");
+            startCampaignScheduler();
+        }
+        catch (e) {
+            console.error("[BOOT-SCHEDULER] Warning:", e.message);
+        }
         const app = express();
         app.use(express.json({ limit: "50mb" }));
         app.use(express.urlencoded({ limit: "50mb", extended: true }));
@@ -56,6 +84,8 @@ console.log("[BOOT-3] Express and CORS loaded");
         app.use("/api/agent", agentRoutes);
         app.use("/api/thread", threadRoutes);
         app.use("/api/series", seriesRoutes);
+        app.use("/api/admin", adminRoutes);
+        app.use("/api/newsletter", newsletterRoutes);
         app.get("/", (_req, res) => {
             res.send("The server is running");
         });

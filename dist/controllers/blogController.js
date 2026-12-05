@@ -9,6 +9,7 @@ const Blog_1 = __importDefault(require("../models/Blog"));
 const User_1 = __importDefault(require("../models/User"));
 const Notification_1 = __importDefault(require("../models/Notification"));
 const Comment_1 = __importDefault(require("../models/Comment"));
+const userActivityLogger_1 = require("../utils/userActivityLogger");
 const createBlog = async (req, res) => {
     try {
         const authorId = req.user;
@@ -85,6 +86,16 @@ const createBlog = async (req, res) => {
             else if (!existingBlog.draft && isDraft) {
                 await User_1.default.findOneAndUpdate({ _id: authorId }, { $inc: { "account_info.total_posts": -1 } });
             }
+            (0, userActivityLogger_1.logUserActivity)({
+                userId: String(authorId),
+                category: "blog",
+                action: isDraft ? "BLOG_DRAFT_SAVED" : "BLOG_UPDATED",
+                targetType: "blog",
+                targetId: blog_id,
+                summary: `${isDraft ? "Saved draft for" : "Updated"} blog "${blogTitle}"`,
+                metadata: { blog_id, title: blogTitle, draft: isDraft },
+                req,
+            });
             return res.status(200).json({ id: blog_id });
         }
         const blog = new Blog_1.default({
@@ -102,6 +113,16 @@ const createBlog = async (req, res) => {
         await User_1.default.findOneAndUpdate({ _id: authorId }, {
             $inc: { "account_info.total_posts": incrementVal },
             $push: { blogs: savedBlog._id },
+        });
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(authorId),
+            category: "blog",
+            action: isDraft ? "BLOG_DRAFT_SAVED" : "BLOG_CREATED",
+            targetType: "blog",
+            targetId: savedBlog.blog_id,
+            summary: `${isDraft ? "Created draft" : "Published"} blog "${blogTitle}"`,
+            metadata: { blog_id: savedBlog.blog_id, title: blogTitle, draft: isDraft },
+            req,
         });
         return res.status(200).json({ id: savedBlog.blog_id });
     }
@@ -270,12 +291,32 @@ const likeBlog = async (req, res) => {
                 user: user_id,
             });
             await like.save();
+            (0, userActivityLogger_1.logUserActivity)({
+                userId: String(user_id),
+                category: "engagement",
+                action: "BLOG_LIKED",
+                targetType: "blog",
+                targetId: blog.blog_id || String(blog._id),
+                summary: `Liked blog "${blog.title}"`,
+                metadata: { blog_id: blog.blog_id, title: blog.title },
+                req,
+            });
             return res.status(200).json({ liked_by_user: true });
         }
         await Notification_1.default.findOneAndDelete({
             user: user_id,
             blog: _id,
             type: "like",
+        });
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(user_id),
+            category: "engagement",
+            action: "BLOG_UNLIKED",
+            targetType: "blog",
+            targetId: blog.blog_id || String(blog._id),
+            summary: `Removed like from blog "${blog.title}"`,
+            metadata: { blog_id: blog.blog_id, title: blog.title },
+            req,
         });
         return res.status(200).json({ liked_by_user: false });
     }
@@ -347,6 +388,16 @@ const addComment = async (req, res) => {
             }
         }
         await new Notification_1.default(notificationObj).save();
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(user_id),
+            category: "engagement",
+            action: replying_to ? "REPLY_ADDED" : "COMMENT_ADDED",
+            targetType: "comment",
+            targetId: String(commentDoc._id),
+            summary: `${replying_to ? "Replied to a comment" : "Commented"} on blog`,
+            metadata: { blogObjectId: String(_id), commentId: String(commentDoc._id), isReply: Boolean(replying_to) },
+            req,
+        });
         return res.status(200).json({
             comment: commentDoc.comment,
             commentedAt: commentDoc.commentedAt,
@@ -438,6 +489,16 @@ const deleteComment = async (req, res) => {
         if (comment.commented_by.toString() === user_id ||
             comment.blog_author.toString() === user_id) {
             await deleteComments(_id);
+            (0, userActivityLogger_1.logUserActivity)({
+                userId: String(user_id),
+                category: "engagement",
+                action: "COMMENT_DELETED",
+                targetType: "comment",
+                targetId: String(_id),
+                summary: "Deleted a comment",
+                metadata: { commentId: String(_id) },
+                req,
+            });
             return res.status(200).json({ status: "done" });
         }
         return res.status(403).json({ error: "You cannot delete this comment" });
@@ -508,6 +569,16 @@ const toggleFeaturedBlog = async (req, res) => {
         }
         blog.is_featured = !blog.is_featured;
         await blog.save();
+        (0, userActivityLogger_1.logUserActivity)({
+            userId: String(user_id),
+            category: "blog",
+            action: "BLOG_FEATURED_TOGGLED",
+            targetType: "blog",
+            targetId: blog.blog_id || String(blog._id),
+            summary: `${blog.is_featured ? "Featured" : "Unfeatured"} blog "${blog.title}"`,
+            metadata: { blog_id: blog.blog_id, is_featured: blog.is_featured },
+            req,
+        });
         return res.status(200).json({
             status: "success",
             is_featured: blog.is_featured,
