@@ -389,6 +389,38 @@ npm start
 |---|---|---|---|
 | `GET` | `/get-upload-url` | JWT | Generate S3 pre-signed upload URL |
 
+### Books & Diaries — `/api/journal`
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/public` | — | List publicly published books & open diaries |
+| `GET` | `/read/:journal_id` | Optional JWT | Read public, unlisted (`?token=`), or owner's book/diary |
+| `GET` | `/vault/status` | JWT | Check if user has a Vault PIN configured |
+| `POST` | `/vault/set-pin` | JWT | Set or update Vault PIN |
+| `POST` | `/vault/verify` | JWT | Verify Vault PIN and issue 2h `vaultToken` |
+| `POST` | `/vault/reset` | JWT | Reset forgotten Vault PIN using account password |
+| `GET` | `/my-journals` | JWT | List authenticated user's books & diaries |
+| `POST` | `/create` | JWT | Create a new book or diary |
+| `PUT` | `/:journal_id` | JWT (+Vault) | Update book/diary settings, cover, or visibility |
+| `DELETE` | `/:journal_id` | JWT (+Vault) | Cascade-delete book/diary and its entries |
+| `GET` | `/:journal_id/entries` | JWT (+Vault) | Fetch book/diary with ordered chapters or dated entries |
+| `POST` | `/:journal_id/entry` | JWT (+Vault) | Create or update chapter/diary entry with server word count |
+| `DELETE` | `/:journal_id/entry/:entry_id` | JWT (+Vault) | Delete chapter/entry and recalculate totals |
+| `PUT` | `/:journal_id/reorder` | JWT | Reorder book chapters via `entryOrder` |
+| `GET` | `/:journal_id/export/markdown` | JWT (+Vault) | Export full book or diary as Markdown (`.md`) |
+
+### Platform Superadmin & Newsletter — `/api/admin` & `/api/newsletter`
+
+- Full independent Superadmin subsystem (`verifyAdminJWT` + `requireAdminRole(["superadmin"])`) for Overview Analytics, User Authoring/Suspension Controls, Content Moderation, Announcements, Email Template Studio, Newsletter Campaigns (with IST UTC+05:30 scheduler), System Telemetry, Admin Audit Logs, and Multi-Filter User Activity Monitoring (`UserActivityLog`).
+- Public newsletter opt-in (`POST /api/newsletter/subscribe`) and one-click token opt-out (`GET/POST /api/newsletter/unsubscribe`).
+
+---
+
+## 📚 Detailed Documentation
+
+- **[Platform Features & User Workflows](./docs/features.md)**
+- **[Superadmin Panel & Operations Guide](./docs/admin.md)**
+
 ---
 
 ## 🧪 Future Improvements
