@@ -45,6 +45,7 @@ import {
   getTemplateById,
   updateTemplate,
   deleteTemplate,
+  sendTestTemplateEmail,
 } from "../controllers/admin/adminTemplateController";
 import { getSystemTelemetry, getAdminLogs, getUserActivityLogs } from "../controllers/admin/adminSystemController";
 import { verifyAdminJWT, requireAdminRole } from "../middlewares/verifyAdminJWT";
@@ -104,6 +105,7 @@ router.post("/templates", createTemplate);
 router.get("/templates/:id", getTemplateById);
 router.put("/templates/:id", updateTemplate);
 router.delete("/templates/:id", deleteTemplate);
+router.post("/templates/:id/test", sendTestTemplateEmail);
 
 // System Health & Diagnostics
 router.get("/system/health", getSystemTelemetry);

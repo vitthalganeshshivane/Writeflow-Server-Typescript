@@ -1,6 +1,7 @@
 import { Response } from "express";
 import { AdminRequest } from "../../types/express";
 import EmailTemplate from "../../models/EmailTemplate";
+import { sendMail } from "../../services/email/mailer";
 import { logAdminAction } from "../../utils/adminLogger";
 
 const defaultWelcomeHtml = `<!DOCTYPE html>
@@ -215,6 +216,63 @@ export const deleteTemplate = async (req: AdminRequest, res: Response): Promise<
     res.status(200).json({ message: "Custom template removed successfully." });
   } catch (err: any) {
     res.status(500).json({ error: "Failed to delete template." });
+  }
+};
+
+export const sendTestTemplateEmail = async (req: AdminRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { testEmail, recipientName = "Reader" } = req.body;
+
+    if (!testEmail || !/^\S+@\S+\.\S+$/.test(String(testEmail).trim())) {
+      res.status(400).json({ error: "Please provide a valid test email address." });
+      return;
+    }
+
+    const template = await EmailTemplate.findById(id);
+    if (!template) {
+      res.status(404).json({ error: "Email template not found." });
+      return;
+    }
+
+    const cleanEmail = String(testEmail).trim().toLowerCase();
+    const cleanName = String(recipientName || "Reader").trim() || "Reader";
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+    const unsubLink = `${frontendUrl}/unsubscribe?token=test-preview`;
+
+    const hasUnsubPlaceholder = /\{\{unsubscribe_link\}\}/i.test(template.htmlContent);
+    const renderedHtml = String(template.htmlContent || "")
+      .replace(/\{\{name\}\}/gi, cleanName)
+      .replace(/\{\{username\}\}/gi, cleanName)
+      .replace(/\{\{unsubscribe_link\}\}/gi, unsubLink);
+
+    const finalHtml = hasUnsubPlaceholder
+      ? renderedHtml
+      : `${renderedHtml}<div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b; text-align: center; font-family: sans-serif;"><p>[Test Preview] <a href="${unsubLink}" style="color: #242424;">Unsubscribe Link</a></p></div>`;
+
+    await sendMail({
+      to: cleanEmail,
+      subject: `[TEST] ${template.subject}`,
+      html: finalHtml,
+      text: template.previewText || template.subject,
+    });
+
+    if (req.adminUser) {
+      await logAdminAction({
+        adminId: req.adminUser.adminId,
+        adminUsername: req.adminUser.username,
+        action: "EMAIL_TEMPLATE_TEST_SENT",
+        targetType: "email_template",
+        targetId: String(id),
+        details: { to: cleanEmail, templateName: template.name },
+        req,
+      });
+    }
+
+    res.status(200).json({ message: `Test email sent to ${cleanEmail}` });
+  } catch (err: any) {
+    console.error("[Template Test Email] Error:", err);
+    res.status(500).json({ error: err.message || "Failed to send test email." });
   }
 };
 
