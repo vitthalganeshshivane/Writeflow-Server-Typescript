@@ -138,7 +138,7 @@ const getBlog = async (req, res) => {
             return res.status(400).json({ error: "Blog ID is required" });
         }
         const incrementVal = mode !== "edit" ? 1 : 0;
-        const blog = await Blog_1.default.findOneAndUpdate({ blog_id }, { $inc: { "activity.total_reads": incrementVal } }, { new: true })
+        const blog = await Blog_1.default.findOneAndUpdate({ blog_id }, { $inc: { "activity.total_reads": incrementVal } }, { returnDocument: "after" })
             .populate("author", "personal_info.fullname personal_info.username personal_info.profile_img")
             .populate("series", "series_id title banner")
             .select("title des content banner activity publishedAt blog_id tags draft author is_featured series");
@@ -279,7 +279,7 @@ const likeBlog = async (req, res) => {
         const user_id = req.user;
         const { _id, isLikedByUser } = req.body;
         const incrementVal = !isLikedByUser ? 1 : -1;
-        const blog = await Blog_1.default.findByIdAndUpdate(_id, { $inc: { "activity.total_likes": incrementVal } }, { new: true });
+        const blog = await Blog_1.default.findByIdAndUpdate(_id, { $inc: { "activity.total_likes": incrementVal } }, { returnDocument: "after" });
         if (!blog) {
             return res.status(404).json({ error: "Blog not found" });
         }
@@ -377,7 +377,7 @@ const addComment = async (req, res) => {
         };
         if (replying_to) {
             notificationObj.replied_on_comment = replying_to;
-            const parentComment = await Comment_1.default.findByIdAndUpdate(replying_to, { $push: { children: commentDoc._id } }, { new: true });
+            const parentComment = await Comment_1.default.findByIdAndUpdate(replying_to, { $push: { children: commentDoc._id } }, { returnDocument: "after" });
             if (parentComment) {
                 notificationObj.notification_for = parentComment.commented_by;
             }
